@@ -1101,7 +1101,20 @@ class MagCache:
     FUNCTION = "apply_magcache"
     CATEGORY = "MagCache"
     TITLE = "MagCache"
-    
+
+    @classmethod
+    def IS_CHANGED(s, *args, **kwargs):
+        # This node's inputs (model + fixed thresh/retention/K/step params) do not
+        # change when only the sampler seed changes. Without IS_CHANGED, ComfyUI's
+        # execution cache treats this node -- and therefore the whole downstream
+        # sampling chain -- as cached, so re-running the same graph with a new seed
+        # returns the previous result in a few seconds instead of re-sampling.
+        # Returning a fresh value every call forces re-execution: apply_magcache
+        # re-clones the model (clean per-run state) and the sampler truly runs again,
+        # while the MagCache speedup is unaffected.
+        import time
+        return time.time_ns()
+
     def apply_magcache(self, model, model_type: str, magcache_thresh: float, retention_ratio: float, magcache_K: int, start_step: int, end_step:int):
         if magcache_thresh == 0:
             return (model,)
